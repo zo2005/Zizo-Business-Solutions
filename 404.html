@@ -1,20 +1,771 @@
 <!DOCTYPE html>
-<html lang="ar-u-nu-latn">
+<html lang="ar-u-nu-latn" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://firestore.googleapis.com; frame-ancestors 'none';">
     <meta http-equiv="X-Frame-Options" content="DENY">
-    <title>Zizo Solutions</title>
+    <title>إدارة المبيعات والفواتير - Zizo Solutions</title>
     <script>
-        // درع الحماية: تحويل أي رابط غير معروف فوراً إلى صفحة تسجيل الدخول
-        sessionStorage.removeItem('isLoggedIn');
-        window.location.replace('index.html');
+        localStorage.removeItem('isLoggedIn');
+        const isAuth = sessionStorage.getItem('isLoggedIn') === 'true';
+        if (!isAuth) {
+            sessionStorage.setItem('redirectAfterLogin', window.location.pathname.split('/').pop() || 'dashboard.html');
+            window.location.replace('index.html');
+        } else {
+            sessionStorage.setItem('isLoggedIn', 'true');
+            localStorage.setItem('isLoggedIn', 'true');
+        }
     </script>
+    <link rel="stylesheet" href="app.css?v=2.3">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#10b981">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Zizo Solutions">
 </head>
 <body>
+    <div class="dashboard-container">
+        <aside class="sidebar"></aside>
+
+        <main class="main-content">
+            <header class="top-bar">
+                <div class="top-bar-title" style="display: flex; align-items: center; gap: 12px;">
+                    <button class="mobile-menu-btn" type="button"></button>
+                    <h1><span id="pageHeaderIcon"></span> إدارة المبيعات والفواتير</h1>
+                </div>
+                <div class="top-bar-actions">
+                    <div class="badge badge-info" style="font-size: 13.5px; padding: 6px 14px;">
+                        إجمالي المبيعات: <strong id="topGrandTotalSales" style="margin-right: 5px;">0.00 ج.م</strong>
+                    </div>
+                    <button class="btn btn-primary" id="printAllBtn" onclick="printAllInvoices()"></button>
+                </div>
+            </header>
+
+            <div class="page-body">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><span id="formCardIcon"></span> تسجيل / تعديل فاتورة</div>
+                    </div>
+                    <form id="salesForm">
+                        <input type="hidden" id="editIndex" value="-1">
+                        <div class="form-grid" style="margin-bottom: 18px;">
+                            <div class="form-group">
+                                <label for="invoiceNo">رقم الفاتورة</label>
+                                <input type="text" id="invoiceNo" placeholder="مثال: INV-1001" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="deliveryDate">تاريخ التسليم</label>
+                                <input type="date" id="deliveryDate" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="cashDeposit">النقدية (عربون)</label>
+                                <input type="number" id="cashDeposit" min="0" step="0.01" placeholder="0.00" value="0">
+                            </div>
+                            <div class="form-group">
+                                <label for="creditBalance">الرصيد له</label>
+                                <input type="number" id="creditBalance" min="0" step="0.01" placeholder="0.00" value="0">
+                            </div>
+                            <div class="form-group">
+                                <label for="returnsToggle" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                    <input type="checkbox" id="returnsToggle" onchange="toggleReturnsSection()" style="width: 18px; height: 18px; accent-color: var(--primary);">
+                                    <span>تفعيل المرتجع</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div id="returnsSection" style="display: none; background: #fff5f5; border: 1px solid #fecaca; border-radius: 8px; padding: 14px; margin-bottom: 18px;">
+                            <div style="font-weight: 700; color: #b91c1c; margin-bottom: 10px;">تفاصيل المرتجع (يُخصم من الفاتورة):</div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="returnItemType">الصنف المرتجع</label>
+                                    <input type="text" id="returnItemType" placeholder="مثال: تيشيرت">
+                                </div>
+                                <div class="form-group">
+                                    <label for="returnBags">عدد الأكياس المرتجعة</label>
+                                    <input type="number" id="returnBags" min="0" placeholder="0" value="0" oninput="calculateReturnsTotal()">
+                                </div>
+                                <div class="form-group">
+                                    <label for="returnItemsPerBag">عدد القطع بالكيس</label>
+                                    <input type="number" id="returnItemsPerBag" min="0" placeholder="0" value="0" oninput="calculateReturnsTotal()">
+                                </div>
+                                <div class="form-group">
+                                    <label for="returnUnitPrice">سعر القطعة (ج.م)</label>
+                                    <input type="number" id="returnUnitPrice" min="0" step="0.01" placeholder="0.00" value="0" oninput="calculateReturnsTotal()">
+                                </div>
+                                <div class="form-group">
+                                    <label for="returnsAmount">إجمالي قيمة المرتجع (ج.م)</label>
+                                    <input type="number" id="returnsAmount" min="0" step="0.01" placeholder="0.00" value="0">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="font-weight: 700; margin-bottom: 12px; color: var(--primary);">أصناف الفاتورة:</div>
+                        <div id="invoiceItemsContainer"></div>
+
+                        <div style="display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-secondary" id="addItemRowBtn" onclick="addInvoiceItemRow()"></button>
+                            <button type="submit" class="btn btn-primary" id="submitBtn"></button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><span id="tableCardIcon"></span> سجل الفواتير المسجلة</div>
+                        <button type="button" class="btn btn-danger btn-sm" id="clearSalesBtn" onclick="deleteAllSales()"></button>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>رقم الفاتورة</th>
+                                    <th>تاريخ التسليم</th>
+                                    <th>الأصناف والتفاصيل</th>
+                                    <th>إجمالي الأكياس</th>
+                                    <th>إجمالي القطع</th>
+                                    <th>إجمالي المبلغ</th>
+                                    <th>الخصومات (نقدية / رصيد / مرتجع)</th>
+                                    <th>الصافي المستحق</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="salesTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js?v=2.3"></script>
+    <script src="app.js?v=2.3"></script>
+    <script>
+        App.requireAuth();
+
+        let salesData = App.loadInitialData('salesList_', []);
+        let customItems = App.loadInitialData('customSalesItems_', ['تيشيرت', 'شورت', 'بنطلون', 'أكياس', 'أستك']);
+
+        function saveAndRender() {
+            renderTable(salesData);
+            App.saveData('salesList_', salesData);
+        }
+
+        function populateItemSelect(selectElem, selectedValue = '') {
+            selectElem.innerHTML = '<option value="">اختر الصنف...</option>';
+            customItems.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item;
+                opt.textContent = item;
+                if (item === selectedValue) opt.selected = true;
+                selectElem.appendChild(opt);
+            });
+        }
+
+        function addNewItemPrompt(selectId) {
+            const name = prompt("أدخل اسم الصنف الجديد المصنع حديثاً:");
+            if (name && name.trim()) {
+                const trimmed = name.trim();
+                if (!customItems.includes(trimmed)) {
+                    customItems.push(trimmed);
+                    App.saveData('customSalesItems_', customItems);
+                }
+                document.querySelectorAll('.item-type-select').forEach(sel => {
+                    populateItemSelect(sel, sel.value);
+                });
+                const sel = document.getElementById(selectId);
+                if (sel) sel.value = trimmed;
+            }
+        }
+
+        function deleteSelectedItem(selectId) {
+            const sel = document.getElementById(selectId);
+            const val = sel.value;
+            if (!val) return alert("يرجى اختيار الصنف المراد حذفه من القائمة أولاً!");
+            if (confirm(`هل أنت متأكد من حذف الصنف (${val}) من القائمة نهائياً؟`)) {
+                customItems = customItems.filter(i => i !== val);
+                App.saveData('customSalesItems_', customItems);
+                document.querySelectorAll('.item-type-select').forEach(s => populateItemSelect(s, ''));
+            }
+        }
+
+        function addInvoiceItemRow(itemData = null) {
+            const container = document.getElementById('invoiceItemsContainer');
+            const uniqueId = 'item_row_' + Date.now() + Math.random().toString(36).substr(2, 5);
+            const selectId = 'select_' + Date.now() + Math.random().toString(36).substr(2, 5);
+
+            const card = document.createElement('div');
+            card.className = 'invoice-item-card';
+            card.id = uniqueId;
+
+            const selectedType = itemData ? itemData.itemType : '';
+            const modelNo = itemData ? (itemData.itemModelNo || '') : '';
+            const priceVal = itemData ? itemData.itemPrice : '';
+
+            card.innerHTML = `
+                <div class="invoice-item-header">
+                    <span>تفاصيل الصنف</span>
+                    <button type="button" class="btn btn-danger btn-sm btn-remove-invoice-item" onclick="removeInvoiceItemCard('${uniqueId}')">
+                        ${App.icon('close', 12)} <span>حذف هذا الصنف</span>
+                    </button>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>نوع الصنف</label>
+                        <div style="display: flex; gap: 6px;">
+                            <select class="item-type-select" id="${selectId}" style="flex: 1;" required></select>
+                            <button type="button" class="btn btn-secondary btn-sm" title="إضافة صنف جديد" onclick="addNewItemPrompt('${selectId}')">${App.icon('plus', 12)}</button>
+                            <button type="button" class="btn btn-danger btn-sm" title="حذف الصنف" onclick="deleteSelectedItem('${selectId}')">${App.icon('trash', 12)}</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>رقم الموديل (أو كود الأوردر)</label>
+                        <input type="text" class="item-model-input" placeholder="مثال: MOD-500" value="${modelNo}">
+                    </div>
+                    <div class="form-group">
+                        <label>سعر القطعة (ج.م)</label>
+                        <input type="number" class="item-price-input" min="0" step="0.01" placeholder="0.00" value="${priceVal}" required>
+                    </div>
+                </div>
+                <div class="bags-section" style="margin-top: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span style="font-weight: 700; font-size: 12.5px; color: var(--primary);">مجموعات الأكياس والقطع:</span>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="addBagRow(this)">${App.icon('plus', 12)} إضافة أكياس</button>
+                    </div>
+                    <div class="bags-container"></div>
+                </div>
+            `;
+            container.appendChild(card);
+
+            populateItemSelect(card.querySelector('.item-type-select'), selectedType);
+
+            const bagsContainer = card.querySelector('.bags-container');
+            if (itemData && itemData.bagsDetails && itemData.bagsDetails.length > 0) {
+                itemData.bagsDetails.forEach((bag, idx) => {
+                    appendBagRow(bagsContainer, bag.bags, bag.itemsPerBag, idx === 0);
+                });
+            } else {
+                appendBagRow(bagsContainer, '', '', true);
+            }
+
+            updateRemoveButtonsVisibility();
+        }
+
+        function removeInvoiceItemCard(cardId) {
+            if (document.querySelectorAll('.invoice-item-card').length > 1) {
+                document.getElementById(cardId).remove();
+                updateRemoveButtonsVisibility();
+            } else {
+                alert("يجب أن تحتوي الفاتورة على صنف واحد على الأقل.");
+            }
+        }
+
+        function updateRemoveButtonsVisibility() {
+            const cards = document.querySelectorAll('.invoice-item-card');
+            cards.forEach(card => {
+                const btn = card.querySelector('.btn-remove-invoice-item');
+                btn.style.display = cards.length > 1 ? 'inline-flex' : 'none';
+            });
+        }
+
+        function addBagRow(btn) {
+            const bagsContainer = btn.closest('.bags-section').querySelector('.bags-container');
+            appendBagRow(bagsContainer, '', '', false);
+        }
+
+        function appendBagRow(container, bagVal = '', itemVal = '', isFirst = false) {
+            const row = document.createElement('div');
+            row.className = 'bag-row';
+            row.innerHTML = `
+                <input type="number" class="bag-count" min="1" placeholder="عدد الأكياس" value="${bagVal}" style="max-width: 120px;" required>
+                <input type="number" class="item-count" min="1" placeholder="عدد القطع بالكيس" value="${itemVal}" style="max-width: 140px;" required>
+                <button type="button" class="btn btn-danger btn-sm" onclick="removeBagRow(this)" ${isFirst ? 'style="visibility: hidden;"' : ''}>${App.icon('close', 11)}</button>
+            `;
+            container.appendChild(row);
+        }
+
+        function removeBagRow(btn) {
+            const container = btn.closest('.bags-container');
+            if (container.children.length > 1) btn.parentElement.remove();
+        }
+
+        function deleteSale(index) {
+            if (confirm("هل أنت متأكد من حذف هذه الفاتورة؟")) {
+                salesData.splice(index, 1);
+                saveAndRender();
+            }
+        }
+
+        function deleteAllSales() {
+            if (salesData.length === 0) return alert("الشيت فارغ بالفعل!");
+            if (confirm("تحذير: هل أنت متأكد من حذف جميع الفواتير وتصفير الشيت بالكامل؟")) {
+                salesData = [];
+                saveAndRender();
+            }
+        }
+
+        function toggleReturnsSection() {
+            const isChecked = document.getElementById('returnsToggle').checked;
+            document.getElementById('returnsSection').style.display = isChecked ? 'block' : 'none';
+            if (!isChecked) {
+                document.getElementById('returnItemType').value = '';
+                document.getElementById('returnBags').value = 0;
+                document.getElementById('returnItemsPerBag').value = 0;
+                document.getElementById('returnUnitPrice').value = 0;
+                document.getElementById('returnsAmount').value = 0;
+            }
+        }
+
+        function calculateReturnsTotal() {
+            const bags = parseFloat(document.getElementById('returnBags').value) || 0;
+            const itemsPerBag = parseFloat(document.getElementById('returnItemsPerBag').value) || 0;
+            const unitPrice = parseFloat(document.getElementById('returnUnitPrice').value) || 0;
+            const total = bags * itemsPerBag * unitPrice;
+            document.getElementById('returnsAmount').value = total.toFixed(2);
+        }
+
+        function editSale(index) {
+            const sale = salesData[index];
+            document.getElementById('invoiceNo').value = sale.invoiceNo || '';
+            document.getElementById('deliveryDate').value = sale.deliveryDate || '';
+            document.getElementById('cashDeposit').value = sale.cashDeposit || 0;
+            document.getElementById('creditBalance').value = sale.creditBalance || 0;
+
+            const hasReturn = Boolean(sale.hasReturn || (sale.returnsAmount && parseFloat(sale.returnsAmount) > 0));
+            document.getElementById('returnsToggle').checked = hasReturn;
+            toggleReturnsSection();
+            if (hasReturn) {
+                const rd = sale.returnDetails || {};
+                document.getElementById('returnItemType').value = rd.itemType || '';
+                document.getElementById('returnBags').value = rd.bags || 0;
+                document.getElementById('returnItemsPerBag').value = rd.itemsPerBag || 0;
+                document.getElementById('returnUnitPrice').value = rd.unitPrice || 0;
+                document.getElementById('returnsAmount').value = sale.returnsAmount || 0;
+            }
+
+            const container = document.getElementById('invoiceItemsContainer');
+            container.innerHTML = '';
+            sale.items.forEach(item => addInvoiceItemRow(item));
+
+            document.getElementById('editIndex').value = index;
+            document.getElementById('submitBtn').innerHTML = App.icon('check', 14) + ' <span>تعديل وتحديث الفاتورة</span>';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('salesTableBody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" style="color: var(--text-muted); padding: 18px;">لا توجد فواتير مبيعات مسجلة لهذا الحساب حتى الآن.</td></tr>`;
+                document.getElementById('topGrandTotalSales').textContent = '0.00 ج.م';
+                return;
+            }
+
+            let totalSum = 0;
+            data.forEach((sale, index) => {
+                const cashDeposit = parseFloat(sale.cashDeposit) || 0;
+                const creditBalance = parseFloat(sale.creditBalance) || 0;
+                const returnsAmount = parseFloat(sale.returnsAmount) || 0;
+                const netTotal = (sale.grandTotalPrice || 0) - cashDeposit - creditBalance - returnsAmount;
+                totalSum += netTotal;
+                let detailsHTML = '';
+                let totalBags = 0;
+                let totalItems = 0;
+
+                sale.items.forEach(item => {
+                    totalBags += item.totalBags;
+                    totalItems += item.totalItems;
+                    detailsHTML += `<div style="margin-bottom: 6px; border-bottom: 1px dashed var(--border); padding-bottom: 4px; text-align: right;">`;
+                    detailsHTML += `<strong>${item.itemType}</strong> ${item.itemModelNo ? '| موديل: ' + item.itemModelNo : ''} | السعر: ${item.itemPrice.toFixed(2)} ج.م`;
+                    detailsHTML += `<ul class="bag-details-list">`;
+                    item.bagsDetails.forEach(b => {
+                        detailsHTML += `<li>${b.bags} كيس × ${b.itemsPerBag} قطعة = (${b.subTotal} قطعة)</li>`;
+                    });
+                    detailsHTML += `</ul></div>`;
+                });
+
+                const deductionsHTML = `
+                    <div style="font-size: 12px; line-height: 1.6; text-align: right;">
+                        <div>نقدية (عربون): <strong>${cashDeposit.toFixed(2)}</strong></div>
+                        <div>الرصيد له: <strong>${creditBalance.toFixed(2)}</strong></div>
+                        <div>المرتجع: <strong>${returnsAmount.toFixed(2)}</strong></div>
+                    </div>
+                `;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${sale.invoiceNo}</strong></td>
+                    <td>${sale.deliveryDate}</td>
+                    <td>${detailsHTML}</td>
+                    <td><strong>${totalBags} كيس</strong></td>
+                    <td><strong>${totalItems} قطعة</strong></td>
+                    <td><strong style="color: var(--primary);">${sale.grandTotalPrice.toFixed(2)} ج.م</strong></td>
+                    <td>${deductionsHTML}</td>
+                    <td><strong style="color: #0f766e;">${netTotal.toFixed(2)} ج.م</strong></td>
+                    <td>
+                        <button class="btn btn-primary btn-sm" onclick="printSingleInvoice(${index})">${App.icon('printer', 12)} طباعة</button>
+                        <button class="btn btn-secondary btn-sm" onclick="editSale(${index})">${App.icon('edit', 12)} تعديل</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteSale(${index})">${App.icon('trash', 12)} حذف</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('topGrandTotalSales').textContent = totalSum.toFixed(2) + ' ج.م';
+        }
+
+        document.getElementById('salesForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const invoiceNo = document.getElementById('invoiceNo').value.trim();
+            const deliveryDate = document.getElementById('deliveryDate').value;
+            const cashDeposit = parseFloat(document.getElementById('cashDeposit').value) || 0;
+            const creditBalance = parseFloat(document.getElementById('creditBalance').value) || 0;
+            const hasReturn = document.getElementById('returnsToggle').checked;
+            const returnsAmount = hasReturn ? (parseFloat(document.getElementById('returnsAmount').value) || 0) : 0;
+            const returnDetails = hasReturn ? {
+                itemType: document.getElementById('returnItemType').value.trim(),
+                bags: parseInt(document.getElementById('returnBags').value) || 0,
+                itemsPerBag: parseInt(document.getElementById('returnItemsPerBag').value) || 0,
+                unitPrice: parseFloat(document.getElementById('returnUnitPrice').value) || 0
+            } : null;
+
+            let itemsList = [];
+            let grandTotalPrice = 0;
+
+            document.querySelectorAll('.invoice-item-card').forEach(card => {
+                const itemType = card.querySelector('.item-type-select').value;
+                const itemModelNo = card.querySelector('.item-model-input').value.trim();
+                const itemPrice = parseFloat(card.querySelector('.item-price-input').value) || 0;
+
+                let totalBags = 0;
+                let totalItems = 0;
+                let bagsDetails = [];
+
+                card.querySelectorAll('.bag-row').forEach(row => {
+                    const bags = parseInt(row.querySelector('.bag-count').value) || 0;
+                    const itemsPerBag = parseInt(row.querySelector('.item-count').value) || 0;
+                    const subTotal = bags * itemsPerBag;
+                    totalBags += bags;
+                    totalItems += subTotal;
+                    bagsDetails.push({ bags, itemsPerBag, subTotal });
+                });
+
+                const itemTotalPrice = totalItems * itemPrice;
+                grandTotalPrice += itemTotalPrice;
+
+                itemsList.push({
+                    itemType,
+                    itemModelNo,
+                    itemPrice,
+                    bagsDetails,
+                    totalBags,
+                    totalItems,
+                    itemTotalPrice
+                });
+            });
+
+            const editIndex = parseInt(document.getElementById('editIndex').value);
+            const record = {
+                id: editIndex > -1 && salesData[editIndex] ? salesData[editIndex].id : Date.now(),
+                invoiceNo,
+                deliveryDate,
+                cashDeposit,
+                creditBalance,
+                hasReturn,
+                returnDetails,
+                returnsAmount,
+                items: itemsList,
+                grandTotalPrice
+            };
+
+            if (editIndex > -1) {
+                salesData[editIndex] = record;
+                document.getElementById('editIndex').value = '-1';
+            } else {
+                salesData.push(record);
+            }
+
+            saveAndRender();
+            this.reset();
+            toggleReturnsSection();
+            setDefaultDeliveryDate();
+            document.getElementById('submitBtn').innerHTML = App.icon('check', 14) + ' <span>تسجيل الفاتورة بالكامل</span>';
+            document.getElementById('invoiceItemsContainer').innerHTML = '';
+            addInvoiceItemRow();
+        });
+
+        function printAllInvoices() {
+            window.print();
+        }
+
+        function printSingleInvoice(index) {
+            const sale = salesData[index];
+            if (!sale) return;
+
+            const company = App.getCompany() || 'Zizo Solutions';
+            const user = App.getUser() || '';
+
+            let itemsRowsHTML = '';
+            let totalBagsAll = 0;
+            let totalItemsAll = 0;
+
+            sale.items.forEach((item, itemIdx) => {
+                totalBagsAll += item.totalBags || 0;
+                totalItemsAll += item.totalItems || 0;
+
+                let bagsSummary = [];
+                if (item.bagsDetails && item.bagsDetails.length > 0) {
+                    item.bagsDetails.forEach(b => {
+                        bagsSummary.push(`${b.bags} كيس × ${b.itemsPerBag} قطعة`);
+                    });
+                }
+                const bagsText = bagsSummary.join(' | ') || '-';
+
+                itemsRowsHTML += `
+                    <tr>
+                        <td style="border: 1px solid #333; padding: 8px; text-align: center;">${itemIdx + 1}</td>
+                        <td style="border: 1px solid #333; padding: 8px; text-align: right;">
+                            <strong>${item.itemType}</strong>
+                            ${item.itemModelNo ? '<br><small style="color: #555;">موديل: ' + item.itemModelNo + '</small>' : ''}
+                        </td>
+                        <td style="border: 1px solid #333; padding: 8px; text-align: center;">${item.totalBags}</td>
+                        <td style="border: 1px solid #333; padding: 8px; text-align: center;">${bagsText}</td>
+                        <td style="border: 1px solid #333; padding: 8px; text-align: center;">${item.totalItems}</td>
+                        <td style="border: 1px solid #333; padding: 8px; text-align: center;">${item.itemPrice.toFixed(2)} ج.م</td>
+                        <td style="border: 1px solid #333; padding: 8px; text-align: center;"><strong>${(item.totalItems * item.itemPrice).toFixed(2)} ج.م</strong></td>
+                    </tr>
+                `;
+            });
+
+            const printWindow = window.open('', '_blank', 'width=800,height=900');
+            if (!printWindow) {
+                alert("يرجى السماح بالنوافذ المنبثقة (Popups) في المتصفح لطباعة الفاتورة.");
+                return;
+            }
+
+            const invoiceHTML = `
+                <!DOCTYPE html>
+                <html lang="ar-u-nu-latn" dir="rtl">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>فاتورة مبيعات - رقم ${sale.invoiceNo}</title>
+                    <style>
+                        body {
+                            font-family: 'Cairo', Tahoma, Arial, sans-serif;
+                            direction: rtl;
+                            text-align: right;
+                            padding: 24px;
+                            color: #111;
+                            background: #fff;
+                        }
+                        .invoice-box {
+                            max-width: 750px;
+                            margin: auto;
+                            border: 1px solid #ccc;
+                            padding: 24px;
+                            border-radius: 8px;
+                        }
+                        .header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            border-bottom: 2px solid #004d40;
+                            padding-bottom: 14px;
+                            margin-bottom: 18px;
+                        }
+                        .company-name {
+                            font-size: 22px;
+                            font-weight: 800;
+                            color: #004d40;
+                        }
+                        .invoice-meta {
+                            display: flex;
+                            justify-content: space-between;
+                            background: #f8fafc;
+                            padding: 12px 16px;
+                            border-radius: 6px;
+                            margin-bottom: 18px;
+                            border: 1px solid #e2e8f0;
+                        }
+                        table {
+                            width: 100%;
+                            border-collapse: collapse;
+                            margin-bottom: 18px;
+                        }
+                        th {
+                            background-color: #004d40;
+                            color: #fff;
+                            border: 1px solid #004d40;
+                            padding: 8px;
+                            text-align: center;
+                            font-size: 13px;
+                        }
+                        .total-section {
+                            display: flex;
+                            justify-content: space-between;
+                            background: #e0f2f1;
+                            border: 2px solid #004d40;
+                            padding: 12px 18px;
+                            border-radius: 6px;
+                            font-size: 16px;
+                            font-weight: bold;
+                            color: #004d40;
+                        }
+                        .footer {
+                            margin-top: 30px;
+                            text-align: center;
+                            font-size: 12px;
+                            color: #666;
+                            border-top: 1px dashed #ccc;
+                            padding-top: 10px;
+                        }
+                        @media print {
+                            body { padding: 0; }
+                            .invoice-box { border: none; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="invoice-box">
+                        <div class="header">
+                            <div>
+                                <div class="company-name">${company}</div>
+                                <div style="font-size: 13px; color: #555;">المستخدم: ${user}</div>
+                            </div>
+                            <div style="text-align: left;">
+                                <h2 style="margin: 0; color: #004d40;">فاتورة مبيعات</h2>
+                                <div style="font-size: 14px; font-weight: bold; margin-top: 4px;">رقم: #${sale.invoiceNo}</div>
+                            </div>
+                        </div>
+
+                        <div class="invoice-meta">
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>رقم الفاتورة</strong>
+                                <span>${sale.invoiceNo}</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>تاريخ التسليم</strong>
+                                <span>${sale.deliveryDate}</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>إجمالي الأكياس</strong>
+                                <span>${totalBagsAll} كيس</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>إجمالي القطع</strong>
+                                <span>${totalItemsAll} قطعة</span>
+                            </div>
+                        </div>
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 5%;">#</th>
+                                    <th style="width: 25%;">الصنف / الموديل</th>
+                                    <th style="width: 10%;">الأكياس</th>
+                                    <th style="width: 28%;">تفاصيل التعبئة</th>
+                                    <th style="width: 10%;">إجمالي القطع</th>
+                                    <th style="width: 10%;">سعر القطعة</th>
+                                    <th style="width: 12%;">الإجمالي</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${itemsRowsHTML}
+                            </tbody>
+                        </table>
+
+                        <div class="total-section" style="flex-direction: column; gap: 8px;">
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
+                                <span>إجمالي الفاتورة:</span>
+                                <span>${(sale.grandTotalPrice || 0).toFixed(2)} ج.م</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
+                                <span>النقدية (عربون):</span>
+                                <span>- ${(parseFloat(sale.cashDeposit) || 0).toFixed(2)} ج.م</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
+                                <span>الرصيد له:</span>
+                                <span>- ${(parseFloat(sale.creditBalance) || 0).toFixed(2)} ج.م</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
+                                <span>المرتجع:</span>
+                                <span>- ${(parseFloat(sale.returnsAmount) || 0).toFixed(2)} ج.م</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-top: 1px solid #004d40; padding-top: 8px; font-size: 17px;">
+                                <span>الصافي المستحق:</span>
+                                <span>${((sale.grandTotalPrice || 0) - (parseFloat(sale.cashDeposit) || 0) - (parseFloat(sale.creditBalance) || 0) - (parseFloat(sale.returnsAmount) || 0)).toFixed(2)} ج.م</span>
+                            </div>
+                        </div>
+
+                        <div class="footer">
+                            شكراً لتعاملكم معنا - طبعت بواسطة Zizo Business Solutions في ${App.formatDate(new Date())}
+                        </div>
+                    </div>
+                    <script>
+                        window.onload = function() {
+                            window.print();
+                        };
+                    </scr` + `ipt>
+                </body>
+                </html>
+            `;
+
+            printWindow.document.open();
+            printWindow.document.write(invoiceHTML);
+            printWindow.document.close();
+        }
+
+        function setDefaultDeliveryDate() {
+            const dateInput = document.getElementById('deliveryDate');
+            if (dateInput && !dateInput.value) {
+                dateInput.value = new Date().toISOString().split('T')[0];
+            }
+        }
+
+        window.onload = function() {
+            App.initLayout('sales');
+
+            document.getElementById('pageHeaderIcon').innerHTML = App.icon('receipt', 20);
+            document.getElementById('printAllBtn').innerHTML = App.icon('printer', 14) + ' <span>طباعة كل الفواتير</span>';
+            document.getElementById('formCardIcon').innerHTML = App.icon('edit', 16);
+            document.getElementById('tableCardIcon').innerHTML = App.icon('receipt', 16);
+            document.getElementById('addItemRowBtn').innerHTML = App.icon('plus', 14) + ' <span>إضافة صنف آخر بنفس الفاتورة</span>';
+            document.getElementById('submitBtn').innerHTML = App.icon('check', 14) + ' <span>تسجيل الفاتورة بالكامل</span>';
+            document.getElementById('clearSalesBtn').innerHTML = App.icon('trash', 13) + ' <span>تصفير شيت المبيعات</span>';
+
+            setDefaultDeliveryDate();
+            addInvoiceItemRow();
+            renderTable(salesData);
+
+            App.subscribeData('salesList_', (data) => {
+                if (Array.isArray(data)) {
+                    salesData = data;
+                    renderTable(salesData);
+                }
+            }, []);
+
+            App.subscribeData('customSalesItems_', (data) => {
+                if (Array.isArray(data) && data.length > 0) {
+                    customItems = data;
+                    document.querySelectorAll('.item-type-select').forEach(sel => {
+                        populateItemSelect(sel, sel.value);
+                    });
+                }
+            }, ['تيشيرت', 'شورت', 'بنطلون', 'أكياس', 'أستك']);
+        };
+    </script>
 </body>
 </html>
+
+
+
 
 
 
