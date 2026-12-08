@@ -628,8 +628,8 @@
 
                         <div class="total-section" style="flex-direction: column; gap: 8px;">
                             <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
-                                <span>إجمالي الفاتورة:</span>
-                                <span>${(sale.grandTotalPrice || 0).toFixed(2)} ج.م</span>
+                                <span>${sale.isReturn ? 'إجمالي الفاتورة (مرتجع):' : 'إجمالي الفاتورة:'}</span>
+                                <span>${(sale.isReturn ? -(sale.grandTotalPrice || 0) : (sale.grandTotalPrice || 0)).toFixed(2)} ج.م</span>
                             </div>
                             <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
                                 <span>النقدية (عربون):</span>
@@ -639,13 +639,9 @@
                                 <span>الرصيد له:</span>
                                 <span>- ${(parseFloat(sale.creditBalance) || 0).toFixed(2)} ج.م</span>
                             </div>
-                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
-                                <span>المرتجع:</span>
-                                <span>- ${(parseFloat(sale.returnsAmount) || 0).toFixed(2)} ج.م</span>
-                            </div>
                             <div style="display: flex; justify-content: space-between; border-top: 1px solid #004d40; padding-top: 8px; font-size: 17px;">
                                 <span>الصافي المستحق:</span>
-                                <span>${((sale.grandTotalPrice || 0) - (parseFloat(sale.cashDeposit) || 0) - (parseFloat(sale.creditBalance) || 0) - (parseFloat(sale.returnsAmount) || 0)).toFixed(2)} ج.م</span>
+                                <span>${(((sale.isReturn ? -(sale.grandTotalPrice || 0) : (sale.grandTotalPrice || 0)) - (parseFloat(sale.cashDeposit) || 0) - (parseFloat(sale.creditBalance) || 0) - (parseFloat(sale.returnsAmount) || 0))).toFixed(2)} ج.م</span>
                             </div>
                         </div>
 
