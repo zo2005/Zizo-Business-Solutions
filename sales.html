@@ -61,6 +61,18 @@
                                 <label for="deliveryDate">تاريخ التسليم</label>
                                 <input type="date" id="deliveryDate" required>
                             </div>
+                            <div class="form-group">
+                                <label for="cashDeposit">النقدية (عربون)</label>
+                                <input type="number" id="cashDeposit" min="0" step="0.01" placeholder="0.00" value="0">
+                            </div>
+                            <div class="form-group">
+                                <label for="creditBalance">الرصيد له</label>
+                                <input type="number" id="creditBalance" min="0" step="0.01" placeholder="0.00" value="0">
+                            </div>
+                            <div class="form-group">
+                                <label for="returnsAmount">المرتجع</label>
+                                <input type="number" id="returnsAmount" min="0" step="0.01" placeholder="0.00" value="0">
+                            </div>
                         </div>
 
                         <div style="font-weight: 700; margin-bottom: 12px; color: var(--primary);">أصناف الفاتورة:</div>
@@ -88,6 +100,8 @@
                                     <th>إجمالي الأكياس</th>
                                     <th>إجمالي القطع</th>
                                     <th>إجمالي المبلغ</th>
+                                    <th>الخصومات (نقدية / رصيد / مرتجع)</th>
+                                    <th>الصافي المستحق</th>
                                     <th>إجراءات</th>
                                 </tr>
                             </thead>
@@ -272,6 +286,9 @@
             const sale = salesData[index];
             document.getElementById('invoiceNo').value = sale.invoiceNo || '';
             document.getElementById('deliveryDate').value = sale.deliveryDate || '';
+            document.getElementById('cashDeposit').value = sale.cashDeposit || 0;
+            document.getElementById('creditBalance').value = sale.creditBalance || 0;
+            document.getElementById('returnsAmount').value = sale.returnsAmount || 0;
 
             const container = document.getElementById('invoiceItemsContainer');
             container.innerHTML = '';
@@ -287,14 +304,18 @@
             tbody.innerHTML = '';
 
             if (data.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" style="color: var(--text-muted); padding: 18px;">لا توجد فواتير مبيعات مسجلة لهذا الحساب حتى الآن.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9" style="color: var(--text-muted); padding: 18px;">لا توجد فواتير مبيعات مسجلة لهذا الحساب حتى الآن.</td></tr>`;
                 document.getElementById('topGrandTotalSales').textContent = '0.00 ج.م';
                 return;
             }
 
             let totalSum = 0;
             data.forEach((sale, index) => {
-                totalSum += sale.grandTotalPrice;
+                const cashDeposit = parseFloat(sale.cashDeposit) || 0;
+                const creditBalance = parseFloat(sale.creditBalance) || 0;
+                const returnsAmount = parseFloat(sale.returnsAmount) || 0;
+                const netTotal = (sale.grandTotalPrice || 0) - cashDeposit - creditBalance - returnsAmount;
+                totalSum += netTotal;
                 let detailsHTML = '';
                 let totalBags = 0;
                 let totalItems = 0;
@@ -311,6 +332,14 @@
                     detailsHTML += `</ul></div>`;
                 });
 
+                const deductionsHTML = `
+                    <div style="font-size: 12px; line-height: 1.6; text-align: right;">
+                        <div>نقدية (عربون): <strong>${cashDeposit.toFixed(2)}</strong></div>
+                        <div>الرصيد له: <strong>${creditBalance.toFixed(2)}</strong></div>
+                        <div>المرتجع: <strong>${returnsAmount.toFixed(2)}</strong></div>
+                    </div>
+                `;
+
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td><strong>${sale.invoiceNo}</strong></td>
@@ -319,6 +348,8 @@
                     <td><strong>${totalBags} كيس</strong></td>
                     <td><strong>${totalItems} قطعة</strong></td>
                     <td><strong style="color: var(--primary);">${sale.grandTotalPrice.toFixed(2)} ج.م</strong></td>
+                    <td>${deductionsHTML}</td>
+                    <td><strong style="color: #0f766e;">${netTotal.toFixed(2)} ج.م</strong></td>
                     <td>
                         <button class="btn btn-primary btn-sm" onclick="printSingleInvoice(${index})">${App.icon('printer', 12)} طباعة</button>
                         <button class="btn btn-secondary btn-sm" onclick="editSale(${index})">${App.icon('edit', 12)} تعديل</button>
@@ -335,6 +366,9 @@
             e.preventDefault();
             const invoiceNo = document.getElementById('invoiceNo').value.trim();
             const deliveryDate = document.getElementById('deliveryDate').value;
+            const cashDeposit = parseFloat(document.getElementById('cashDeposit').value) || 0;
+            const creditBalance = parseFloat(document.getElementById('creditBalance').value) || 0;
+            const returnsAmount = parseFloat(document.getElementById('returnsAmount').value) || 0;
 
             let itemsList = [];
             let grandTotalPrice = 0;
@@ -376,6 +410,9 @@
                 id: editIndex > -1 && salesData[editIndex] ? salesData[editIndex].id : Date.now(),
                 invoiceNo,
                 deliveryDate,
+                cashDeposit,
+                creditBalance,
+                returnsAmount,
                 items: itemsList,
                 grandTotalPrice
             };
@@ -540,10 +577,22 @@
                         </div>
 
                         <div class="invoice-meta">
-                            <div><strong>رقم الفاتورة:</strong> ${sale.invoiceNo}</div>
-                            <div><strong>تاريخ التسليم:</strong> ${sale.deliveryDate}</div>
-                            <div><strong>إجمالي الأكياس:</strong> ${totalBagsAll} كيس</div>
-                            <div><strong>إجمالي القطع:</strong> ${totalItemsAll} قطعة</div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>رقم الفاتورة</strong>
+                                <span>${sale.invoiceNo}</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>تاريخ التسليم</strong>
+                                <span>${sale.deliveryDate}</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>إجمالي الأكياس</strong>
+                                <span>${totalBagsAll} كيس</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>إجمالي القطع</strong>
+                                <span>${totalItemsAll} قطعة</span>
+                            </div>
                         </div>
 
                         <table>
@@ -563,9 +612,27 @@
                             </tbody>
                         </table>
 
-                        <div class="total-section">
-                            <div>المبلغ الإجمالي المستحق:</div>
-                            <div>${sale.grandTotalPrice.toFixed(2)} ج.م</div>
+                        <div class="total-section" style="flex-direction: column; gap: 8px;">
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
+                                <span>إجمالي الفاتورة:</span>
+                                <span>${(sale.grandTotalPrice || 0).toFixed(2)} ج.م</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
+                                <span>النقدية (عربون):</span>
+                                <span>- ${(parseFloat(sale.cashDeposit) || 0).toFixed(2)} ج.م</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
+                                <span>الرصيد له:</span>
+                                <span>- ${(parseFloat(sale.creditBalance) || 0).toFixed(2)} ج.م</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600;">
+                                <span>المرتجع:</span>
+                                <span>- ${(parseFloat(sale.returnsAmount) || 0).toFixed(2)} ج.م</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; border-top: 1px solid #004d40; padding-top: 8px; font-size: 17px;">
+                                <span>الصافي المستحق:</span>
+                                <span>${((sale.grandTotalPrice || 0) - (parseFloat(sale.cashDeposit) || 0) - (parseFloat(sale.creditBalance) || 0) - (parseFloat(sale.returnsAmount) || 0)).toFixed(2)} ج.م</span>
+                            </div>
                         </div>
 
                         <div class="footer">
