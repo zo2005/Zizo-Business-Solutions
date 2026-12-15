@@ -327,6 +327,10 @@
             }
         }
 
+        function formatNumInputVal(val) {
+            return (val !== undefined && val !== null && val !== 0 && val !== '0' && val !== '') ? val : '';
+        }
+
         function renderGeneralTable() {
             const body = document.getElementById('inventory-body');
             body.innerHTML = '';
@@ -347,10 +351,10 @@
                         <button class="btn btn-secondary btn-sm" onclick="addSizeToItem(${index})">${App.icon('plus', 12)}</button>
                         <button class="btn btn-danger btn-sm" onclick="removeSizeFromItem(${index})">${App.icon('minus', 12)}</button>
                     </td>
-                    <td><input type="text" value="${item.purchase !== undefined ? item.purchase : 0}" onblur="updateGeneralField(${index}, 'purchase', this.value)" onkeypress="if(event.key==='Enter') saveTransactionGeneral(${index})"></td>
-                    <td><input type="text" value="${item.price !== undefined ? item.price : 0}" onblur="updateGeneralField(${index}, 'price', this.value)" onkeypress="if(event.key==='Enter') saveTransactionGeneral(${index})"></td>
-                    <td><input type="text" value="${item.usage !== undefined ? item.usage : 0}" onblur="updateGeneralField(${index}, 'usage', this.value)" onkeypress="if(event.key==='Enter') saveTransactionGeneral(${index})"></td>
-                    <td><input type="text" value="${item.returns !== undefined ? item.returns : 0}" onblur="updateGeneralField(${index}, 'returns', this.value)" onkeypress="if(event.key==='Enter') saveTransactionGeneral(${index})"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.purchase)}" placeholder="0" onblur="updateGeneralField(${index}, 'purchase', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionGeneral(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.price)}" placeholder="0" onblur="updateGeneralField(${index}, 'price', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionGeneral(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.usage)}" placeholder="0" onblur="updateGeneralField(${index}, 'usage', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionGeneral(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.returns)}" placeholder="0" onblur="updateGeneralField(${index}, 'returns', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionGeneral(${index}); }"></td>
                     <td><input type="date" value="${item.transDate || getTodayDate()}" onchange="updateGeneralField(${index}, 'transDate', this.value)"></td>
                     <td><button class="btn btn-primary btn-sm" onclick="saveTransactionGeneral(${index})">${App.icon('save', 13)} حفظ</button></td>
                     <td class="total-stock"><strong>${currentStock}</strong></td>
@@ -497,10 +501,10 @@
                 tr.innerHTML = `
                     <td><strong>${item.code}</strong></td>
                     <td><input type="text" value="${item.color || ''}" onblur="updateSingerColor(${index}, this.value)" placeholder="اللون"></td>
-                    <td><input type="text" value="${item.purchase !== undefined ? item.purchase : 0}" onblur="updateSingerField(${index}, 'purchase', this.value)" onkeypress="if(event.key==='Enter') saveTransactionSinger(${index})"></td>
-                    <td><input type="text" value="${item.price !== undefined ? item.price : 0}" onblur="updateSingerField(${index}, 'price', this.value)" onkeypress="if(event.key==='Enter') saveTransactionSinger(${index})"></td>
-                    <td><input type="text" value="${item.usage !== undefined ? item.usage : 0}" onblur="updateSingerField(${index}, 'usage', this.value)" onkeypress="if(event.key==='Enter') saveTransactionSinger(${index})"></td>
-                    <td><input type="text" value="${item.returns !== undefined ? item.returns : 0}" onblur="updateSingerField(${index}, 'returns', this.value)" onkeypress="if(event.key==='Enter') saveTransactionSinger(${index})"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.purchase)}" placeholder="0" onblur="updateSingerField(${index}, 'purchase', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionSinger(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.price)}" placeholder="0" onblur="updateSingerField(${index}, 'price', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionSinger(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.usage)}" placeholder="0" onblur="updateSingerField(${index}, 'usage', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionSinger(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.returns)}" placeholder="0" onblur="updateSingerField(${index}, 'returns', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionSinger(${index}); }"></td>
                     <td><input type="date" value="${item.transDate || getTodayDate()}" onchange="updateSingerField(${index}, 'transDate', this.value)"></td>
                     <td class="total-stock"><strong>${stock}</strong></td>
                     <td class="total-price">${priceTotal.toFixed(2)}</td>
@@ -608,10 +612,10 @@
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td><strong>${item.color}</strong></td>
-                    <td><input type="text" value="${item.purchase !== undefined ? item.purchase : 0}" onblur="updateOverlockField(${index}, 'purchase', this.value)" onkeypress="if(event.key==='Enter') saveTransactionOverlock(${index})"></td>
-                    <td><input type="text" value="${item.price !== undefined ? item.price : 0}" onblur="updateOverlockField(${index}, 'price', this.value)" onkeypress="if(event.key==='Enter') saveTransactionOverlock(${index})"></td>
-                    <td><input type="text" value="${item.usage !== undefined ? item.usage : 0}" onblur="updateOverlockField(${index}, 'usage', this.value)" onkeypress="if(event.key==='Enter') saveTransactionOverlock(${index})"></td>
-                    <td><input type="text" value="${item.returns !== undefined ? item.returns : 0}" onblur="updateOverlockField(${index}, 'returns', this.value)" onkeypress="if(event.key==='Enter') saveTransactionOverlock(${index})"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.purchase)}" placeholder="0" onblur="updateOverlockField(${index}, 'purchase', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionOverlock(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.price)}" placeholder="0" onblur="updateOverlockField(${index}, 'price', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionOverlock(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.usage)}" placeholder="0" onblur="updateOverlockField(${index}, 'usage', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionOverlock(${index}); }"></td>
+                    <td><input type="text" value="${formatNumInputVal(item.returns)}" placeholder="0" onblur="updateOverlockField(${index}, 'returns', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); saveTransactionOverlock(${index}); }"></td>
                     <td><input type="date" value="${item.transDate || getTodayDate()}" onchange="updateOverlockField(${index}, 'transDate', this.value)"></td>
                     <td class="total-stock"><strong>${stock}</strong></td>
                     <td class="total-price">${priceTotal.toFixed(2)}</td>
