@@ -326,6 +326,7 @@ const App = {
             { key: 'employees', href: 'employees.html', icon: 'users', text: 'إدارة الموظفين' },
             { key: 'salaries', href: 'salaries.html', icon: 'wallet', text: 'الرواتب والأجور' },
             { key: 'sales', href: 'sales.html', icon: 'receipt', text: 'المبيعات والفواتير' },
+            { key: 'production', href: 'production.html', icon: 'boxes', text: 'الإنتاج' },
             { key: 'profit', href: 'profit.html', icon: 'chart', text: 'حساب الأرباح' }
         ];
 
