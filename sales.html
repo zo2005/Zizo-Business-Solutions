@@ -58,6 +58,10 @@
                                 <input type="text" id="invoiceNo" placeholder="مثال: INV-1001" required>
                             </div>
                             <div class="form-group">
+                                <label for="customerName">اسم العميل</label>
+                                <input type="text" id="customerName" placeholder="اسم العميل">
+                            </div>
+                            <div class="form-group">
                                 <label for="deliveryDate">تاريخ التسليم</label>
                                 <input type="date" id="deliveryDate" required>
                             </div>
@@ -97,6 +101,7 @@
                             <thead>
                                 <tr>
                                     <th>رقم الفاتورة</th>
+                                    <th>اسم العميل</th>
                                     <th>تاريخ التسليم</th>
                                     <th>الأصناف والتفاصيل</th>
                                     <th>إجمالي الأكياس</th>
@@ -295,6 +300,7 @@
         function editSale(index) {
             const sale = salesData[index];
             document.getElementById('invoiceNo').value = sale.invoiceNo || '';
+            document.getElementById('customerName').value = sale.customerName || '';
             document.getElementById('deliveryDate').value = sale.deliveryDate || '';
             document.getElementById('cashDeposit').value = sale.cashDeposit || 0;
             document.getElementById('creditBalance').value = sale.creditBalance || 0;
@@ -356,6 +362,7 @@
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td><strong>${sale.invoiceNo}</strong><br>${returnBadge}</td>
+                    <td>${sale.customerName || '-'}</td>
                     <td>${sale.deliveryDate}</td>
                     <td>${detailsHTML}</td>
                     <td><strong>${totalBags} كيس</strong></td>
@@ -378,6 +385,7 @@
         document.getElementById('salesForm').addEventListener('submit', function(e) {
             e.preventDefault();
             const invoiceNo = document.getElementById('invoiceNo').value.trim();
+            const customerName = document.getElementById('customerName').value.trim();
             const deliveryDate = document.getElementById('deliveryDate').value;
             const cashDeposit = parseFloat(document.getElementById('cashDeposit').value) || 0;
             const creditBalance = parseFloat(document.getElementById('creditBalance').value) || 0;
@@ -422,6 +430,7 @@
             const record = {
                 id: editIndex > -1 && salesData[editIndex] ? salesData[editIndex].id : Date.now(),
                 invoiceNo,
+                customerName,
                 deliveryDate,
                 cashDeposit,
                 creditBalance,
@@ -594,6 +603,10 @@
                             <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
                                 <strong>رقم الفاتورة</strong>
                                 <span>${sale.invoiceNo}</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+                                <strong>اسم العميل</strong>
+                                <span>${sale.customerName || '-'}</span>
                             </div>
                             <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
                                 <strong>تاريخ التسليم</strong>
