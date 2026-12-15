@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="ar-u-nu-latn" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://firestore.googleapis.com; frame-ancestors 'none';">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <title>الإنتاج - Zizo Solutions</title>
+    <script>
+        localStorage.removeItem('isLoggedIn');
+        const isAuth = sessionStorage.getItem('isLoggedIn') === 'true';
+        if (!isAuth) {
+            sessionStorage.setItem('redirectAfterLogin', window.location.pathname.split('/').pop() || 'production.html');
+            window.location.replace('index.html');
+        } else {
+            sessionStorage.setItem('isLoggedIn', 'true');
+            localStorage.setItem('isLoggedIn', 'true');
+        }
+    </script>
+    <link rel="stylesheet" href="app.css?v=2.3">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#10b981">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Zizo Solutions">
+    <style>
+        .line-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .line-tab {
+            padding: 8px 16px; border-radius: var(--radius); border: 1px solid var(--border);
+            background: var(--surface); cursor: pointer; font-weight: 700; font-size: 13px;
+            display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;
+        }
+        .line-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .emp-search-wrap { position: relative; flex: 1; min-width: 240px; }
+        .emp-search-results {
+            position: absolute; top: 100%; right: 0; left: 0; z-index: 30;
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.12); max-height: 220px; overflow-y: auto; display: none;
+        }
+        .emp-search-item {
+            padding: 9px 12px; cursor: pointer; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+        }
+        .emp-search-item:hover { background: #f1f5f9; }
+        .prod-summary-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 16px;
+        }
+        .prod-stat-box {
+            padding: 14px; border-radius: var(--radius); border: 1px solid var(--border); background: #f8fafc; text-align: center;
+        }
+        .prod-stat-box .label { font-size: 12px; color: var(--text-muted); font-weight: 700; margin-bottom: 4px; }
+        .prod-stat-box .val { font-size: 18px; font-weight: 800; color: var(--primary); }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <aside class="sidebar"></aside>
+
+        <main class="main-content">
+            <header class="top-bar">
+                <div class="top-bar-title" style="display: flex; align-items: center; gap: 12px;">
+                    <button class="mobile-menu-btn" type="button"></button>
+                    <h1><span id="pageHeaderIcon"></span> إدارة الإنتاج والخطوط</h1>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="btn btn-primary" id="printBtn" onclick="window.print()"></button>
+                </div>
+            </header>
+
+            <div class="page-body">
+                <!-- إدارة الخطوط -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><span id="linesCardIcon"></span> خطوط الإنتاج</div>
+                        <div class="inline-form">
+                            <input type="text" id="newLineName" placeholder="اسم خط جديد (مثال: خط ندى سعد)" onkeypress="if(event.key==='Enter') addProductionLine()">
+                            <button type="button" class="btn btn-primary btn-sm" id="addLineBtn" onclick="addProductionLine()"></button>
+                        </div>
+                    </div>
+                    <div id="lineTabsContainer" class="line-tabs"></div>
+                </div>
+
+                <!-- تفاصيل الخط المحدد -->
+                <div id="activeLineSection" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title" id="activeLineTitle">عمال الخط</div>
+                            <button type="button" class="btn btn-danger btn-sm" id="deleteLineBtn" onclick="deleteActiveLine()"></button>
+                        </div>
+
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px;">
+                            <div class="emp-search-wrap">
+                                <input type="text" id="empSearchInput" placeholder="ابحث عن موظف بالكود أو الاسم لإضافته للخط..." oninput="filterEmployeesDropdown()" onfocus="filterEmployeesDropdown()">
+                                <div id="empSearchResults" class="emp-search-results"></div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>الكود</th>
+                                        <th>اسم الموظف</th>
+                                        <th>الراتب الشهري</th>
+                                        <th>اليومية (÷ 26)</th>
+                                        <th>سعر الساعة (÷ 8)</th>
+                                        <th>ساعات الأسبوع</th>
+                                        <th>إجمالي أجر الموظف</th>
+                                        <th>إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lineWorkersBody"></tbody>
+                                <tfoot>
+                                    <tr class="total-row">
+                                        <td colspan="5">إجمالي ساعات وأجور عمال الخط</td>
+                                        <td id="lineTotalHours">0</td>
+                                        <td id="lineTotalSalaries" colspan="2">0.00 ج.م</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- المصاريف والإنتاج وصافي الربح -->
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title"><span id="calcCardIcon"></span> حساب الإنتاج والمصاريف وصافي الربح</div>
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="prodWeekDate">التاريخ / الأسبوع</label>
+                                <input type="date" id="prodWeekDate" onchange="updateLineField('weekDate', this.value)">
+                            </div>
+                            <div class="form-group">
+                                <label for="prodExtraExpenses">مصاريف إضافية (كهرباء / إيجار / مياه / صيانة)</label>
+                                <input type="number" id="prodExtraExpenses" min="0" step="0.01" placeholder="0" oninput="updateLineField('extraExpenses', this.value)">
+                            </div>
+                            <div class="form-group">
+                                <label for="prodPiecesCount">عدد القطع المنتجة</label>
+                                <input type="number" id="prodPiecesCount" min="0" step="1" placeholder="0" oninput="updateLineField('piecesCount', this.value)">
+                            </div>
+                            <div class="form-group">
+                                <label for="prodPiecePrice">سعر القطعة (ج.م)</label>
+                                <input type="number" id="prodPiecePrice" min="0" step="0.01" placeholder="0" oninput="updateLineField('piecePrice', this.value)">
+                            </div>
+                        </div>
+
+                        <div class="prod-summary-grid">
+                            <div class="prod-stat-box">
+                                <div class="label">إجمالي سعر القطع</div>
+                                <div class="val" id="statTotalRevenue">0.00 ج.م</div>
+                            </div>
+                            <div class="prod-stat-box">
+                                <div class="label">إجمالي الرواتب + المصاريف</div>
+                                <div class="val" id="statTotalCosts" style="color: #b91c1c;">0.00 ج.م</div>
+                            </div>
+                            <div class="prod-stat-box">
+                                <div class="label">صافي الربح</div>
+                                <div class="val" id="statNetProfit">0.00 ج.م</div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 16px;">
+                            <button type="button" class="btn btn-primary" id="saveProdRecordBtn" onclick="saveProductionRecord()"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- سجل الإنتاج -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><span id="historyCardIcon"></span> سجل الإنتاج الأسبوعي</div>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>التاريخ</th>
+                                    <th>اسم الخط</th>
+                                    <th>إجمالي الساعات</th>
+                                    <th>إجمالي الرواتب</th>
+                                    <th>مصاريف إضافية</th>
+                                    <th>عدد القطع</th>
+                                    <th>سعر القطعة</th>
+                                    <th>إجمالي القطع</th>
+                                    <th>صافي الربح</th>
+                                    <th>إجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody id="prodHistoryBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js?v=2.3"></script>
+    <script src="app.js?v=2.3"></script>
+    <script>
+        App.init('production');
+
+        document.getElementById('pageHeaderIcon').innerHTML = App.icon('boxes', 22);
+        document.getElementById('linesCardIcon').innerHTML = App.icon('boxes', 18);
+        document.getElementById('calcCardIcon').innerHTML = App.icon('chart', 18);
+        document.getElementById('historyCardIcon').innerHTML = App.icon('receipt', 18);
+        document.getElementById('printBtn').innerHTML = App.icon('printer', 15) + ' <span>طباعة</span>';
+        document.getElementById('addLineBtn').innerHTML = App.icon('plus', 14) + ' <span>إضافة خط</span>';
+        document.getElementById('deleteLineBtn').innerHTML = App.icon('trash', 14) + ' <span>حذف الخط</span>';
+        document.getElementById('saveProdRecordBtn').innerHTML = App.icon('save', 15) + ' <span>حفظ في سجل الإنتاج</span>';
+
+        let employeesList = App.loadInitialData('employeesList_', []);
+        let productionLines = App.loadInitialData('productionLines_', []);
+        let productionHistory = App.loadInitialData('productionHistory_', []);
+        let activeLineId = productionLines.length > 0 ? productionLines[0].id : null;
+
+        function getTodayDate() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function saveLines() {
+            App.saveData('productionLines_', productionLines);
+        }
+
+        function saveHistory() {
+            App.saveData('productionHistory_', productionHistory);
+        }
+
+        function getActiveLine() {
+            return productionLines.find(l => l.id === activeLineId) || null;
+        }
+
+        function addProductionLine() {
+            const input = document.getElementById('newLineName');
+            const name = input.value.trim();
+            if (!name) return alert('الرجاء إدخال اسم الخط.');
+            const newLine = {
+                id: Date.now().toString(),
+                name,
+                workers: [],
+                extraExpenses: '',
+                piecesCount: '',
+                piecePrice: '',
+                weekDate: getTodayDate()
+            };
+            productionLines.push(newLine);
+            activeLineId = newLine.id;
+            input.value = '';
+            saveLines();
+            renderLineTabs();
+            renderActiveLine();
+        }
+
+        function selectLine(id) {
+            activeLineId = id;
+            renderLineTabs();
+            renderActiveLine();
+        }
+
+        function deleteActiveLine() {
+            const line = getActiveLine();
+            if (!line) return;
+            if (!confirm(`هل أنت متأكد من حذف "${line.name}"؟`)) return;
+            productionLines = productionLines.filter(l => l.id !== activeLineId);
+            activeLineId = productionLines.length > 0 ? productionLines[0].id : null;
+            saveLines();
+            renderLineTabs();
+            renderActiveLine();
+        }
+
+        function renderLineTabs() {
+            const container = document.getElementById('lineTabsContainer');
+            if (productionLines.length === 0) {
+                container.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">لا توجد خطوط إنتاج مضافة بعد. أضف خطاً جديداً من الأعلى.</span>';
+                return;
+            }
+            container.innerHTML = productionLines.map(l => `
+                <button type="button" class="line-tab ${l.id === activeLineId ? 'active' : ''}" onclick="selectLine('${l.id}')">
+                    ${l.name}
+                </button>
+            `).join('');
+        }
+
+        function filterEmployeesDropdown() {
+            const q = document.getElementById('empSearchInput').value.trim().toLowerCase();
+            const resultsBox = document.getElementById('empSearchResults');
+            const line = getActiveLine();
+            if (!line) return;
+
+            const matches = employeesList.filter(emp => {
+                const code = String(emp.code || '').toLowerCase();
+                const name = String(emp.name || '').toLowerCase();
+                return !q || code.includes(q) || name.includes(q);
+            });
+
+            if (matches.length === 0) {
+                resultsBox.innerHTML = '<div class="emp-search-item" style="color: var(--text-muted);">لا يوجد موظفون مطابقون</div>';
+            } else {
+                resultsBox.innerHTML = matches.map((emp, idx) => {
+                    const salary = parseFloat(emp.salary) || 0;
+                    return `
+                        <div class="emp-search-item" onclick="addWorkerToLine('${String(emp.code || '').replace(/'/g, "\\'")}', '${String(emp.name || '').replace(/'/g, "\\'")}', ${salary})">
+                            <span><strong>${emp.code || '-'}</strong> - ${emp.name || '-'}</span>
+                            <span style="color: var(--primary); font-weight: 700;">${salary.toFixed(2)} ج.م</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+            resultsBox.style.display = 'block';
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.emp-search-wrap')) {
+                document.getElementById('empSearchResults').style.display = 'none';
+            }
+        });
+
+        function addWorkerToLine(code, name, salary) {
+            const line = getActiveLine();
+            if (!line) return;
+            const exists = line.workers.some(w => w.code === code && w.name === name);
+            if (exists) {
+                alert('هذا الموظف مضاف بالفعل في هذا الخط.');
+                return;
+            }
+            line.workers.push({ code, name, salary: parseFloat(salary) || 0, hours: '' });
+            document.getElementById('empSearchInput').value = '';
+            document.getElementById('empSearchResults').style.display = 'none';
+            saveLines();
+            renderActiveLine();
+        }
+
+        function removeWorkerFromLine(idx) {
+            const line = getActiveLine();
+            if (!line) return;
+            line.workers.splice(idx, 1);
+            saveLines();
+            renderActiveLine();
+        }
+
+        function updateWorkerHours(idx, val) {
+            const line = getActiveLine();
+            if (!line) return;
+            line.workers[idx].hours = val;
+            saveLines();
+            calculateLineTotals();
+        }
+
+        function updateLineField(field, val) {
+            const line = getActiveLine();
+            if (!line) return;
+            line[field] = val;
+            saveLines();
+            calculateLineTotals();
+        }
+
+        function calculateLineTotals() {
+            const line = getActiveLine();
+            if (!line) return;
+
+            let totalHours = 0;
+            let totalSalaries = 0;
+
+            line.workers.forEach((w, idx) => {
+                const salary = parseFloat(w.salary) || 0;
+                const daily = salary / 26;
+                const hourly = daily / 8;
+                const hrs = parseFloat(w.hours) || 0;
+                const pay = hrs * hourly;
+                totalHours += hrs;
+                totalSalaries += pay;
+
+                const rowPayEl = document.getElementById(`worker-pay-${idx}`);
+                if (rowPayEl) rowPayEl.textContent = pay.toFixed(2) + ' ج.م';
+            });
+
+            document.getElementById('lineTotalHours').textContent = totalHours;
+            document.getElementById('lineTotalSalaries').textContent = totalSalaries.toFixed(2) + ' ج.م';
+
+            const extra = parseFloat(line.extraExpenses) || 0;
+            const pieces = parseFloat(line.piecesCount) || 0;
+            const price = parseFloat(line.piecePrice) || 0;
+            const revenue = pieces * price;
+            const totalCosts = totalSalaries + extra;
+            const netProfit = revenue - totalCosts;
+
+            document.getElementById('statTotalRevenue').textContent = revenue.toFixed(2) + ' ج.م';
+            document.getElementById('statTotalCosts').textContent = totalCosts.toFixed(2) + ' ج.م';
+            const netEl = document.getElementById('statNetProfit');
+            netEl.textContent = netProfit.toFixed(2) + ' ج.م';
+            netEl.style.color = netProfit >= 0 ? 'var(--primary)' : '#b91c1c';
+        }
+
+        function renderActiveLine() {
+            const section = document.getElementById('activeLineSection');
+            const line = getActiveLine();
+            if (!line) {
+                section.style.display = 'none';
+                return;
+            }
+            section.style.display = 'block';
+            document.getElementById('activeLineTitle').textContent = `عمال الخط: ${line.name}`;
+            document.getElementById('prodWeekDate').value = line.weekDate || getTodayDate();
+            document.getElementById('prodExtraExpenses').value = line.extraExpenses || '';
+            document.getElementById('prodPiecesCount').value = line.piecesCount || '';
+            document.getElementById('prodPiecePrice').value = line.piecePrice || '';
+
+            const tbody = document.getElementById('lineWorkersBody');
+            if (line.workers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="color: var(--text-muted); padding: 16px;">لا يوجد عمال في هذا الخط بعد. ابحث بالأعلى لإضافة عمال.</td></tr>';
+            } else {
+                tbody.innerHTML = line.workers.map((w, idx) => {
+                    const salary = parseFloat(w.salary) || 0;
+                    const daily = salary / 26;
+                    const hourly = daily / 8;
+                    const hrs = (w.hours !== undefined && w.hours !== 0 && w.hours !== '0' && w.hours !== '') ? w.hours : '';
+                    const pay = (parseFloat(w.hours) || 0) * hourly;
+                    return `
+                        <tr>
+                            <td><strong>${w.code || '-'}</strong></td>
+                            <td><strong>${w.name || '-'}</strong></td>
+                            <td>${salary.toFixed(2)}</td>
+                            <td>${daily.toFixed(2)}</td>
+                            <td>${hourly.toFixed(2)}</td>
+                            <td><input type="number" min="0" step="0.5" placeholder="0" value="${hrs}" oninput="updateWorkerHours(${idx}, this.value)" style="max-width: 90px;"></td>
+                            <td id="worker-pay-${idx}"><strong>${pay.toFixed(2)} ج.م</strong></td>
+                            <td><button type="button" class="btn btn-danger btn-sm" onclick="removeWorkerFromLine(${idx})">${App.icon('trash', 12)} حذف</button></td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+            calculateLineTotals();
+        }
+
+        function saveProductionRecord() {
+            const line = getActiveLine();
+            if (!line) return;
+
+            let totalHours = 0;
+            let totalSalaries = 0;
+            line.workers.forEach(w => {
+                const hourly = ((parseFloat(w.salary) || 0) / 26) / 8;
+                const hrs = parseFloat(w.hours) || 0;
+                totalHours += hrs;
+                totalSalaries += hrs * hourly;
+            });
+
+            const extraExpenses = parseFloat(line.extraExpenses) || 0;
+            const piecesCount = parseFloat(line.piecesCount) || 0;
+            const piecePrice = parseFloat(line.piecePrice) || 0;
+            const totalRevenue = piecesCount * piecePrice;
+            const netProfit = totalRevenue - (totalSalaries + extraExpenses);
+
+            productionHistory.unshift({
+                id: Date.now(),
+                weekDate: line.weekDate || getTodayDate(),
+                lineName: line.name,
+                totalHours,
+                totalSalaries,
+                extraExpenses,
+                piecesCount,
+                piecePrice,
+                totalRevenue,
+                netProfit
+            });
+            saveHistory();
+            renderHistory();
+            alert('تم حفظ سجل الإنتاج بنجاح!');
+        }
+
+        function deleteHistoryRecord(idx) {
+            if (!confirm('هل تريد حذف هذا السجل؟')) return;
+            productionHistory.splice(idx, 1);
+            saveHistory();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const tbody = document.getElementById('prodHistoryBody');
+            if (productionHistory.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="color: var(--text-muted); padding: 16px;">لا توجد سجلات إنتاج محفوظة بعد.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = productionHistory.map((r, idx) => `
+                <tr>
+                    <td>${r.weekDate}</td>
+                    <td><strong>${r.lineName}</strong></td>
+                    <td>${r.totalHours}</td>
+                    <td>${r.totalSalaries.toFixed(2)}</td>
+                    <td>${r.extraExpenses.toFixed(2)}</td>
+                    <td>${r.piecesCount}</td>
+                    <td>${r.piecePrice.toFixed(2)}</td>
+                    <td><strong>${r.totalRevenue.toFixed(2)}</strong></td>
+                    <td><strong style="color: ${r.netProfit >= 0 ? 'var(--primary)' : '#b91c1c'};">${r.netProfit.toFixed(2)} ج.م</strong></td>
+                    <td><button type="button" class="btn btn-danger btn-sm" onclick="deleteHistoryRecord(${idx})">${App.icon('trash', 12)} حذف</button></td>
+                </tr>
+            `).join('');
+        }
+
+        window.addEventListener('zizoDataUpdated', () => {
+            employeesList = App.loadInitialData('employeesList_', []);
+            productionLines = App.loadInitialData('productionLines_', []);
+            productionHistory = App.loadInitialData('productionHistory_', []);
+            if (!activeLineId && productionLines.length > 0) activeLineId = productionLines[0].id;
+            renderLineTabs();
+            renderActiveLine();
+            renderHistory();
+        });
+
+        renderLineTabs();
+        renderActiveLine();
+        renderHistory();
+    </script>
+</body>
+</html>
