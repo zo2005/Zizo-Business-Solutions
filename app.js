@@ -329,6 +329,12 @@ const App = {
 
         const storageKey = `sensitivePass_${user}`;
         let savedPass = localStorage.getItem(storageKey);
+        if (savedPass && savedPass.startsWith('{')) {
+            try {
+                const parsed = JSON.parse(savedPass);
+                if (parsed && parsed.pass) savedPass = parsed.pass;
+            } catch (e) {}
+        }
 
         // محاولة جلب كلمة المرور من Firebase إن وجدت دون مساس ببيانات العملاء
         if (!savedPass && typeof FirebaseDB !== 'undefined') {
