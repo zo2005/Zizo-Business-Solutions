@@ -126,7 +126,13 @@
                     statusBadge = `<span class="badge badge-warning">${App.icon('reset', 12)} قيد المراجعة</span>`;
                 }
 
-                const internalPass = localStorage.getItem('sensitivePass_' + user.username) || '';
+                let internalPass = localStorage.getItem('sensitivePass_' + user.username) || '';
+                if (internalPass && internalPass.startsWith('{')) {
+                    try {
+                        const parsed = JSON.parse(internalPass);
+                        if (parsed && parsed.pass) internalPass = parsed.pass;
+                    } catch (e) {}
+                }
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td><strong>${App.escapeHtml(user.username)}</strong></td>
@@ -169,6 +175,12 @@
             const adminUser = App.getUser() || 'admin';
             let adminPass = localStorage.getItem('adminPassword') || '200522004';
             let adminSecPass = localStorage.getItem('sensitivePass_' + adminUser) || '';
+            if (adminSecPass && adminSecPass.startsWith('{')) {
+                try {
+                    const parsed = JSON.parse(adminSecPass);
+                    if (parsed && parsed.pass) adminSecPass = parsed.pass;
+                } catch (e) {}
+            }
             if (typeof FirebaseDB !== 'undefined') {
                 try {
                     const settings = await FirebaseDB.get('adminSettings', null);
