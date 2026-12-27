@@ -311,12 +311,109 @@ const App = {
         window.location.replace('index.html');
     },
 
+    async initSensitiveLock() {
+        const page = (window.location.pathname.split('/').pop() || '').toLowerCase();
+        const protectedPages = ['employees.html', 'salaries.html', 'production.html', 'profit.html'];
+        if (!protectedPages.includes(page)) return;
+
+        const user = this.getUser() || 'default_user';
+        const sessionKey = `sensitiveUnlocked_${user}`;
+        if (sessionStorage.getItem(sessionKey) === 'true') return;
+
+        if (document.getElementById('sensitiveLockOverlay')) return;
+
+        // إخفاء محتوى الصفحة بالكامل بشاشة بيضاء
+        const overlay = document.createElement('div');
+        overlay.id = 'sensitiveLockOverlay';
+        overlay.style.cssText = 'position:fixed;inset:0;background:#ffffff;z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl;font-family:inherit;';
+
+        const storageKey = `sensitivePass_${user}`;
+        let savedPass = localStorage.getItem(storageKey);
+
+        // محاولة جلب كلمة المرور من Firebase إن وجدت دون مساس ببيانات العملاء
+        if (!savedPass && typeof FirebaseDB !== 'undefined') {
+            try {
+                const remote = await FirebaseDB.get(`sensitivePass_${user}`, null);
+                if (remote && remote.pass) {
+                    savedPass = remote.pass;
+                    localStorage.setItem(storageKey, savedPass);
+                }
+            } catch (e) {}
+        }
+
+        const isNew = !savedPass;
+        overlay.innerHTML = `
+            <div style="width:100%;max-width:380px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.08);text-align:center;">
+                <div style="width:48px;height:48px;margin:0 auto 14px;border-radius:12px;background:#ecfdf5;color:#10b981;display:flex;align-items:center;justify-content:center;font-size:22px;">🔒</div>
+                <h2 style="margin:0 0 8px;font-size:19px;color:#0f172a;">${isNew ? 'إنشاء كلمة مرور للقسم المحمي' : 'هذا القسم محمي بكلمة مرور'}</h2>
+                <p style="margin:0 0 20px;font-size:13px;color:#64748b;line-height:1.6;">
+                    ${isNew ? 'قم بإنشاء كلمة مرور خاصة لصفحات (الموظفين، الرواتب، الإنتاج، الأرباح) لحماية بياناتك.' : 'أدخل كلمة المرور الخاصة بصفحات (الموظفين، الرواتب، الإنتاج، الأرباح) للمتابعة.'}
+                </p>
+                <form id="sensitiveLockForm" style="text-align:right;">
+                    <div style="margin-bottom:12px;">
+                        <label style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">${isNew ? 'كلمة المرور الجديدة' : 'كلمة المرور'}</label>
+                        <input type="password" id="sensitivePassInput" required placeholder="أدخل كلمة المرور" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box;">
+                    </div>
+                    ${isNew ? `
+                    <div style="margin-bottom:14px;">
+                        <label style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">تأكيد كلمة المرور</label>
+                        <input type="password" id="sensitivePassConfirm" required placeholder="أعد كتابة كلمة المرور" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box;">
+                    </div>` : ''}
+                    <div id="sensitiveLockError" style="display:none;color:#dc2626;font-size:12px;margin-bottom:12px;text-align:center;"></div>
+                    <button type="submit" style="width:100%;padding:11px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;">
+                        ${isNew ? 'حفظ كلمة المرور وفتح القسم' : 'فتح القسم'}
+                    </button>
+                    <a href="dashboard.html" style="display:block;text-align:center;margin-top:12px;font-size:12px;color:#64748b;text-decoration:none;">العودة إلى الرئيسية</a>
+                </form>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+        const inputEl = document.getElementById('sensitivePassInput');
+        if (inputEl) inputEl.focus();
+
+        document.getElementById('sensitiveLockForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById('sensitiveLockError');
+            const val = document.getElementById('sensitivePassInput').value.trim();
+
+            if (isNew) {
+                const confirmVal = document.getElementById('sensitivePassConfirm').value.trim();
+                if (!val || val.length < 3) {
+                    errEl.textContent = 'كلمة المرور يجب أن تكون 3 أحرف أو أرقام على الأقل.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                if (val !== confirmVal) {
+                    errEl.textContent = 'كلمتا المرور غير متطابقتين.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                localStorage.setItem(storageKey, val);
+                if (typeof FirebaseDB !== 'undefined') {
+                    try { await FirebaseDB.save(`sensitivePass_${user}`, { pass: val }); } catch (err) {}
+                }
+                sessionStorage.setItem(sessionKey, 'true');
+                overlay.remove();
+            } else {
+                if (val === savedPass) {
+                    sessionStorage.setItem(sessionKey, 'true');
+                    overlay.remove();
+                } else {
+                    errEl.textContent = 'كلمة المرور غير صحيحة، حاول مرة أخرى.';
+                    errEl.style.display = 'block';
+                }
+            }
+        });
+    },
+
     formatCurrency(num) {
         const val = parseFloat(num) || 0;
         return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م';
     },
 
     initLayout(activeKey = '') {
+        this.initSensitiveLock();
         const user = this.escapeHtml(this.getUser());
         const company = this.escapeHtml(this.getCompany());
         const isAdmin = this.isAdmin();
