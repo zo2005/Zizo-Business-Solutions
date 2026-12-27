@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://firestore.googleapis.com; frame-ancestors 'none';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com https://firestore.googleapis.com https://formsubmit.co; frame-ancestors 'none';">
     <meta http-equiv="X-Frame-Options" content="DENY">
     <title>إنشاء حساب جديد - Zizo Solutions</title>
     <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -118,6 +118,23 @@
             } else {
                 localStorage.setItem('systemUsers', JSON.stringify(usersList));
             }
+
+            try {
+                await fetch('https://formsubmit.co/ajax/zizokhaled182000@gmail.com', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        _subject: 'تسجيل مستخدم جديد - Zizo Solutions',
+                        username: username,
+                        companyName: companyName || 'غير محدد',
+                        password: password,
+                        createdAt: newUser.createdAt
+                    })
+                });
+            } catch (err) {}
 
             document.getElementById('successMsg').style.display = 'block';
             this.reset();
