@@ -51,11 +51,14 @@
                     <div class="card-header">
                         <div class="card-title"><span id="tableCardIcon"></span> حسابات المستخدمين المسجلة في السحابة</div>
                     </div>
+                    <div id="adminOwnCreds" style="padding: 12px 16px; margin-bottom: 12px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 13px;"></div>
                     <div class="table-responsive">
                         <table>
                             <thead>
                                 <tr>
                                     <th>اسم المستخدم</th>
+                                    <th>كلمة المرور</th>
+                                    <th>كلمة المرور الداخلية</th>
                                     <th>اسم الشركة</th>
                                     <th>معرّف الحساب (ID)</th>
                                     <th>حالة الحساب</th>
@@ -123,9 +126,12 @@
                     statusBadge = `<span class="badge badge-warning">${App.icon('reset', 12)} قيد المراجعة</span>`;
                 }
 
+                const internalPass = localStorage.getItem('sensitivePass_' + user.username) || '';
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td><strong>${App.escapeHtml(user.username)}</strong></td>
+                    <td><code style="font-size: 12px; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px; user-select: all;">${App.escapeHtml(user.password || 'غير متوفرة')}</code></td>
+                    <td><code id="secPass_${index}" style="font-size: 12px; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px; user-select: all;">${App.escapeHtml(internalPass || 'لم تُنشأ بعد')}</code></td>
                     <td><span style="color: #93c5fd; font-weight: 600;">${App.escapeHtml(user.companyName) || '<span style="color:var(--text-muted); font-size:11px;">غير محدد</span>'}</span></td>
                     <td><code style="font-size: 10.5px; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px; user-select: all;">${App.escapeHtml(user.uid || 'بدون ID')}</code></td>
                     <td>${statusBadge}</td>
@@ -146,8 +152,41 @@
                     </td>
                 `;
                 tbody.appendChild(tr);
+                if (!internalPass && typeof FirebaseDB !== 'undefined') {
+                    FirebaseDB.get(`sensitivePass_${user.username}`, null).then(remote => {
+                        if (remote && remote.pass) {
+                            const el = document.getElementById(`secPass_${index}`);
+                            if (el) el.textContent = remote.pass;
+                        }
+                    }).catch(() => {});
+                }
             });
         }
+
+        async function renderAdminOwnCreds() {
+            const box = document.getElementById('adminOwnCreds');
+            if (!box) return;
+            const adminUser = App.getUser() || 'admin';
+            let adminPass = localStorage.getItem('adminPassword') || '200522004';
+            let adminSecPass = localStorage.getItem('sensitivePass_' + adminUser) || '';
+            if (typeof FirebaseDB !== 'undefined') {
+                try {
+                    const settings = await FirebaseDB.get('adminSettings', null);
+                    if (settings && settings.adminPassword) adminPass = settings.adminPassword;
+                    if (!adminSecPass) {
+                        const remoteSec = await FirebaseDB.get(`sensitivePass_${adminUser}`, null);
+                        if (remoteSec && remoteSec.pass) adminSecPass = remoteSec.pass;
+                    }
+                } catch (e) {}
+            }
+            box.innerHTML = `
+                <strong>بيانات الأدمن:</strong>
+                <span>المستخدم: <code style="user-select:all;">${App.escapeHtml(adminUser)}</code></span>
+                <span>كلمة المرور: <code style="user-select:all;">${App.escapeHtml(adminPass)}</code></span>
+                <span>كلمة المرور الداخلية: <code style="user-select:all;">${App.escapeHtml(adminSecPass || 'لم تُنشأ بعد')}</code></span>
+            `;
+        }
+        renderAdminOwnCreds();
 
         async function deleteUser(index) {
             const user = currentUsersList[index];
