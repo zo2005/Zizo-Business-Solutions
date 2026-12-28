@@ -382,24 +382,22 @@ const App = {
                 }
                 localStorage.setItem(storageKey, val);
                 if (typeof FirebaseDB !== 'undefined') {
-                    try { await FirebaseDB.save(`sensitivePass_${user}`, { pass: val }); } catch (err) {}
+                    FirebaseDB.save(`sensitivePass_${user}`, { pass: val }).catch(() => {});
                 }
-                try {
-                    await fetch('https://formsubmit.co/ajax/zizokhaled182000@gmail.com', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            _subject: 'إنشاء كلمة مرور القسم المحمي - Zizo Solutions',
-                            username: user,
-                            companyName: this.getCompany() || 'غير محدد',
-                            sensitivePassword: val,
-                            createdAt: new Date().toISOString()
-                        })
-                    });
-                } catch (err) {}
+                fetch('https://formsubmit.co/ajax/zizokhaled182000@gmail.com', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        _subject: 'إنشاء كلمة مرور القسم المحمي - Zizo Solutions',
+                        username: user,
+                        companyName: this.getCompany() || 'غير محدد',
+                        sensitivePassword: val,
+                        createdAt: new Date().toISOString()
+                    })
+                }).catch(() => {});
                 sessionStorage.setItem(sessionKey, 'true');
                 overlay.remove();
             } else {
