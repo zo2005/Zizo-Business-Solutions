@@ -128,18 +128,24 @@
                 createdAt: new Date().toISOString()
             };
 
-            // تنظيف أي بقايا محلية قديمة لنفس المعرف أو الاسم على هذا المتصفح
+            // تنظيف أي بقايا محلية أو سحابية قديمة لنفس المعرف أو الاسم
             const cleanPrefixes = [
                 'salesList_', 'customSalesItems_', 'employeesList_', 'salariesList_',
                 'profitList_', 'inventoryGeneral_', 'inventorySinger_', 'inventoryOverlock_',
                 'inventoryHistory_', 'productionLines_', 'productionHistory_', 'sensitivePass_', 'dataMigrated_'
             ];
+            const cleanPromises = [];
             cleanPrefixes.forEach(p => {
                 try {
                     localStorage.removeItem(p + uid);
                     localStorage.removeItem(p + username);
                 } catch (e) {}
+                if (typeof FirebaseDB !== 'undefined' && typeof FirebaseDB.delete === 'function') {
+                    cleanPromises.push(FirebaseDB.delete(p + uid).catch(() => {}));
+                    cleanPromises.push(FirebaseDB.delete(p + username).catch(() => {}));
+                }
             });
+            await Promise.allSettled(cleanPromises);
 
             usersList.push(newUser);
 
