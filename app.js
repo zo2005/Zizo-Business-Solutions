@@ -282,7 +282,7 @@ const App = {
 
     isAdmin() {
         const u = (this.getUser() || '').toLowerCase().trim();
-        return u === 'admin' || u === 'zizo2312005' || u === 'zizo' || u === 'zizo2312' || u.startsWith('zizo');
+        return u === 'admin' || u === 'zizo2312005' || u === 'zizo' || u === 'zizo2312' || u === 'zizo_solutions';
     },
 
     isLoggedIn() {
