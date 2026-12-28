@@ -157,22 +157,7 @@ const App = {
             } catch (e) {}
         }
 
-        // فحص شامل لجميع مفاتيح localStorage لضمان عدم ضياع أي بيانات
-        try {
-            const basePrefix = prefix.replace(/_$/, '');
-            for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (key && (key.startsWith(prefix) || key.startsWith(basePrefix))) {
-                    const raw = localStorage.getItem(key);
-                    if (raw) {
-                        const parsed = JSON.parse(raw);
-                        if (Array.isArray(parsed) ? parsed.length > 0 : (parsed !== null && parsed !== undefined)) {
-                            return parsed;
-                        }
-                    }
-                }
-            }
-        } catch (e) {}
+        return defaultValue;
 
         return defaultValue;
     },
