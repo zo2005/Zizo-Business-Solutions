@@ -237,7 +237,15 @@
             const username = user.username;
             const uid = user.uid;
 
-            // 1. حذف جميع مستندات المستخدم وسجلاته من Firebase ومحلياً
+            // 1. إزالة المستخدم من قائمة المستخدمين وحفظ القائمة فوراً في السحابة ومحلياً
+            currentUsersList.splice(index, 1);
+            renderAdminUsersTable(currentUsersList);
+            localStorage.setItem('systemUsers', JSON.stringify(currentUsersList));
+            if (typeof FirebaseDB !== 'undefined') {
+                await FirebaseDB.save('systemUsers', currentUsersList);
+            }
+
+            // 2. حذف جميع مستندات المستخدم وسجلاته من Firebase ومحلياً بشكل متوازي وسريع
             const dataPrefixes = [
                 'salesList_',
                 'customSalesItems_',
@@ -257,27 +265,21 @@
             });
             if (uid) keysToDelete.add('dataMigrated_' + uid);
 
+            const deletePromises = [];
             for (const key of keysToDelete) {
                 try {
                     localStorage.removeItem(key);
                 } catch(e) {}
 
                 if (typeof FirebaseDB !== 'undefined' && typeof FirebaseDB.delete === 'function') {
-                    try {
-                        await FirebaseDB.delete(key);
-                    } catch(err) {
-                        console.warn(`فشل حذف المفتاح [${key}]:`, err);
-                    }
+                    deletePromises.push(
+                        FirebaseDB.delete(key).catch(err => {
+                            console.warn(`فشل حذف المفتاح [${key}]:`, err);
+                        })
+                    );
                 }
             }
-
-            // 2. إزالة المستخدم من قائمة المستخدمين وحفظ القائمة
-            currentUsersList.splice(index, 1);
-            renderAdminUsersTable(currentUsersList);
-            localStorage.setItem('systemUsers', JSON.stringify(currentUsersList));
-            if (typeof FirebaseDB !== 'undefined') {
-                await FirebaseDB.save('systemUsers', currentUsersList);
-            }
+            await Promise.allSettled(deletePromises);
 
             alert(`تم حذف حساب (${username}) وحذف كامل بياناته من Firebase بنجاح!`);
         }
