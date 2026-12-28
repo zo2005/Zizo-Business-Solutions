@@ -91,8 +91,25 @@
                 usersList = JSON.parse(localStorage.getItem('systemUsers')) || [];
             }
 
-            if (usersList.some(u => u.username.toLowerCase() === username.toLowerCase()) || username.toLowerCase() === 'admin' || username.toLowerCase() === 'zizo2312005') {
-                alert("اسم المستخدم هذا موجود بالفعل، يرجى اختيار اسم آخر.");
+            let adminPass = localStorage.getItem('adminPassword') || '200522004';
+            if (typeof FirebaseDB !== 'undefined') {
+                try {
+                    const adminSettings = await FirebaseDB.get('adminSettings', null, 3000);
+                    if (adminSettings && adminSettings.adminPassword) {
+                        adminPass = adminSettings.adminPassword;
+                    }
+                } catch (e) {}
+            }
+
+            const normalizedUsername = username.toLowerCase();
+            const adminAliases = ['admin', 'zizo2312005', 'zizo', 'zizo_solutions', 'zizo2312'];
+            const isDuplicateUser = adminAliases.includes(normalizedUsername) ||
+                usersList.some(u => (u.username || '').toLowerCase().trim() === normalizedUsername);
+            const isDuplicatePass = password === adminPass || password === '200522004' ||
+                usersList.some(u => u.password === password);
+
+            if (isDuplicateUser || isDuplicatePass) {
+                alert("هذا اليوزر أو الباسورد موجودين بالفعل، يرجى تغييره.");
                 regBtn.disabled = false;
                 regBtn.innerHTML = App.icon('check', 16) + ' <span>تسجيل الحساب</span>';
                 return;
